@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Feud – Display</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0a0e1a;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header bar */
+    .top-bar {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      border-bottom: 2px solid rgba(247,201,72,0.3);
+      padding: 12px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .game-title {
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #f7c948, #ff6b35);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .room-pill {
+      background: rgba(247,201,72,0.12);
+      border: 1px solid rgba(247,201,72,0.3);
+      color: #f7c948;
+      padding: 6px 18px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: 3px;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: flex;
+      gap: 0;
+      background: #111827;
+      border-bottom: 1px solid #2a2f3e;
+    }
+    .team-score-block {
+      flex: 1;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-right: 1px solid #1e2435;
+      transition: background 0.3s;
+    }
+    .team-score-block:last-child { border-right: none; }
+    .team-score-block.active-team { background: rgba(247,201,72,0.08); }
+    .team-score-block.stealing-team { background: rgba(231,76,60,0.08); }
+    .team-name-score { display: flex; flex-direction: column; }
+    .ts-name { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: #888; }
+    .ts-score { font-size: 1.8rem; font-weight: 900; }
+    .ts-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+    }
+
+    /* Main game area */
+    .game-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 40px;
+    }
+
+    /* Lobby state */
+    #lobby-view {
+      text-align: center;
+    }
+    .lobby-code {
+      font-size: 6rem;
+      font-weight: 900;
+      letter-spacing: 12px;
+      background: linear-gradient(90deg, #f7c948, #ff6b35);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+    .lobby-sub { color: #555; font-size: 1rem; }
+
+    /* Question + answers */
+    #question-view { width: 100%; max-width: 900px; display: none; }
+    .question-banner {
+      text-align: center;
+      background: linear-gradient(135deg, #1e2435, #252d42);
+      border: 1px solid rgba(247,201,72,0.2);
+      border-radius: 16px;
+      padding: 20px 30px;
+      margin-bottom: 24px;
+    }
+    .q-number { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 2px; color: #888; margin-bottom: 6px; }
+    .q-text { font-size: 1.6rem; font-weight: 700; line-height: 1.4; }
+
+    /* Answer board */
+    .answer-board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .answer-tile {
+      background: linear-gradient(135deg, #1a2340, #1e2a4a);
+      border: 2px solid #2a3555;
+      border-radius: 12px;
+      padding: 0;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .tile-number {
+      background: linear-gradient(135deg, #f7c948, #ff6b35);
+      color: #1a1a2e;
+      font-weight: 900;
+      font-size: 1.2rem;
+      width: 52px;
+      min-width: 52px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tile-content {
+      flex: 1;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tile-answer { font-size: 1.15rem; font-weight: 600; color: #e0e0e0; }
+    .tile-points { font-size: 1.4rem; font-weight: 900; color: #f7c948; }
+    /* Hidden tile */
+    .tile-hidden .tile-content { justify-content: center; }
+    .tile-blank { width: 100%; height: 4px; background: rgba(247,201,72,0.15); border-radius: 2px; }
+    /* Revealed animation */
+    @keyframes flipIn {
+      from { transform: scaleY(0); opacity: 0; }
+      to { transform: scaleY(1); opacity: 1; }
+    }
+    .tile-revealed {
+      border-color: rgba(46,204,113,0.5);
+      background: linear-gradient(135deg, #132d1e, #1a3a28);
+      animation: flipIn 0.4s ease-out;
+    }
+    .tile-revealed .tile-answer { color: #7fffb4; }
+
+    /* Strikes */
+    .strikes-bar {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .strike-circle {
+      width: 50px; height: 50px;
+      border-radius: 50%;
+      border: 3px solid #2a2f3e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: #2a2f3e;
+      transition: all 0.3s;
+    }
+    @keyframes strikeIn {
+      0% { transform: scale(0.5); }
+      60% { transform: scale(1.3); }
+      100% { transform: scale(1); }
+    }
+    .strike-circle.active {
+      border-color: #e74c3c;
+      color: #e74c3c;
+      text-shadow: 0 0 20px rgba(231,76,60,0.6);
+      animation: strikeIn 0.4s ease;
+    }
+
+    /* Buzz overlay */
+    .buzz-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      animation: fadeIn 0.3s;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .buzz-card {
+      background: #1e2435;
+      border-radius: 20px;
+      padding: 40px 60px;
+      text-align: center;
+      border: 3px solid;
+    }
+    .buzz-label { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 2px; color: #888; margin-bottom: 10px; }
+    .buzz-player { font-size: 2.8rem; font-weight: 900; margin-bottom: 6px; }
+    .buzz-team { font-size: 1.2rem; font-weight: 600; }
+
+    /* Round over / Game over overlay */
+    .end-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.85);
+      z-index: 200;
+    }
+    .end-card {
+      background: linear-gradient(135deg, #1e2435, #252d42);
+      border-radius: 24px;
+      padding: 50px 70px;
+      text-align: center;
+      border: 2px solid rgba(247,201,72,0.3);
+      min-width: 500px;
+    }
+    .end-title { font-size: 1.4rem; text-transform: uppercase; letter-spacing: 3px; color: #888; margin-bottom: 16px; }
+    .end-winner { font-size: 3.5rem; font-weight: 900; background: linear-gradient(90deg, #f7c948, #ff6b35); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .end-scores { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+    .end-score-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 20px; border-radius: 10px; background: rgba(255,255,255,0.04);
+      border-left: 4px solid #444;
+    }
+
+    /* Steal overlay */
+    .steal-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: linear-gradient(135deg, #7b1500, #a32000);
+      padding: 16px 30px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 50;
+      border-top: 2px solid #e74c3c;
+    }
+    .steal-label { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; }
+    .steal-team-name { font-size: 1.4rem; font-weight: 900; }
+  </style>
+</head>
+<body>
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="game-title">Family Feud</div>
+    <div class="room-pill" id="display-room-code">—</div>
+  </div>
+
+  <!-- SCOREBOARD -->
+  <div class="scoreboard" id="scoreboard"></div>
+
+  <!-- GAME AREA -->
+  <div class="game-area">
+    <!-- Lobby -->
+    <div id="lobby-view">
+      <div class="lobby-code" id="lobby-code">—</div>
+      <div class="lobby-sub">Enter this code at the game URL to join</div>
+    </div>
+
+    <!-- Question + Answers -->
+    <div id="question-view">
+      <div class="question-banner">
+        <div class="q-number" id="display-q-number">Question 1</div>
+        <div class="q-text" id="display-q-text">—</div>
+      </div>
+      <div class="answer-board" id="display-answer-board"></div>
+      <div class="strikes-bar" id="display-strikes"></div>
+    </div>
+  </div>
+
+  <!-- Buzz overlay -->
+  <div class="buzz-overlay" id="buzz-overlay">
+    <div class="buzz-card" id="buzz-card">
+      <div class="buzz-label">Buzzed In!</div>
+      <div class="buzz-player" id="buzz-player-display">—</div>
+      <div class="buzz-team" id="buzz-team-display">—</div>
+    </div>
+  </div>
+
+  <!-- Steal bar -->
+  <div class="steal-bar" id="steal-bar">
+    <span class="steal-label">🔥 STEAL —</span>
+    <span class="steal-team-name" id="steal-team-name">—</span>
+  </div>
+
+  <!-- End overlay (game over) -->
+  <div class="end-overlay" id="end-overlay">
+    <div class="end-card">
+      <div class="end-title">🏆 Winner</div>
+      <div class="end-winner" id="end-winner-name">—</div>
+      <div class="end-scores" id="end-scores"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let roomCode = null;
+    let currentAnswers = [];
+
+    // Prompt for room code
+    function askCode() {
+      const code = prompt('Enter the room code to connect this display:');
+      if (code) {
+        socket.emit('join-display', { code: code.trim().toUpperCase() });
+      } else {
+        askCode();
+      }
+    }
+    askCode();
+
+    socket.on('joined', ({ code }) => {
+      roomCode = code;
+      document.getElementById('display-room-code').textContent = code;
+      document.getElementById('lobby-code').textContent = code;
+    });
+
+    socket.on('error', ({ message }) => {
+      alert('Error: ' + message);
+      askCode();
+    });
+
+    socket.on('room-update', (data) => {
+      updateDisplay(data);
+    });
+
+    socket.on('question-start', ({ question, totalAnswers, questionNumber }) => {
+      document.getElementById('buzz-overlay').style.display = 'none';
+      document.getElementById('steal-bar').style.display = 'none';
+      document.getElementById('lobby-view').style.display = 'none';
+      document.getElementById('question-view').style.display = 'block';
+      document.getElementById('end-overlay').style.display = 'none';
+      document.getElementById('display-q-number').textContent = `Question ${questionNumber || 1}`;
+      document.getElementById('display-q-text').textContent = question;
+      // Build blank answer board
+      currentAnswers = Array(totalAnswers).fill(null);
+      renderBoard(currentAnswers);
+      resetStrikes();
+    });
+
+    socket.on('buzzed-in', ({ player, team }) => {
+      showBuzz(player, team);
+    });
+
+    socket.on('answer-revealed', ({ answerIndex, answer, points }) => {
+      currentAnswers[answerIndex] = { text: answer, points };
+      renderBoard(currentAnswers);
+      hideBuzz();
+    });
+
+    socket.on('strike-added', ({ strikes }) => {
+      renderStrikes(strikes);
+    });
+
+    socket.on('steal-opportunity', ({ team }) => {
+      const bar = document.getElementById('steal-bar');
+      document.getElementById('steal-team-name').textContent = team;
+      bar.style.display = 'flex';
+    });
+
+    socket.on('steal-result', ({ success, team }) => {
+      document.getElementById('steal-bar').style.display = 'none';
+    });
+
+    socket.on('round-over', () => {
+      hideBuzz();
+      document.getElementById('steal-bar').style.display = 'none';
+    });
+
+    socket.on('game-over', ({ teams, winner }) => {
+      document.getElementById('end-overlay').style.display = 'flex';
+      document.getElementById('end-winner-name').textContent = winner || '—';
+      const scores = Object.values(teams).sort((a, b) => b.score - a.score);
+      document.getElementById('end-scores').innerHTML = scores.map(t => `
+        <div class="end-score-row" style="border-left-color:${t.color}">
+          <span>${t.name}</span>
+          <strong style="font-size:1.3rem">${t.score}</strong>
+        </div>`).join('');
+    });
+
+    function updateDisplay(data) {
+      // Scoreboard
+      renderScoreboard(data.teams, data.activeTeam, data.stealTeam, data.phase);
+      // Phase-based visibility
+      if (data.phase === 'lobby') {
+        document.getElementById('lobby-view').style.display = 'block';
+        document.getElementById('question-view').style.display = 'none';
+      }
+    }
+
+    function renderScoreboard(teams, activeTeam, stealTeam, phase) {
+      const sb = document.getElementById('scoreboard');
+      sb.innerHTML = Object.values(teams || {}).map(t => `
+        <div class="team-score-block ${activeTeam === t.name ? 'active-team' : ''} ${stealTeam === t.name && phase === 'steal' ? 'stealing-team' : ''}">
+          <div class="team-name-score">
+            <span class="ts-name">${t.name}</span>
+            <span class="ts-score" style="color:${t.color}">${t.score}</span>
+          </div>
+          <div class="ts-dot" style="background:${t.color}"></div>
+        </div>`).join('');
+    }
+
+    function renderBoard(answers) {
+      const board = document.getElementById('display-answer-board');
+      board.innerHTML = answers.map((ans, i) => {
+        if (ans) {
+          return `<div class="answer-tile tile-revealed">
+            <div class="tile-number">${i + 1}</div>
+            <div class="tile-content">
+              <span class="tile-answer">${ans.text}</span>
+              <span class="tile-points">${ans.points}</span>
+            </div>
+          </div>`;
+        } else {
+          return `<div class="answer-tile tile-hidden">
+            <div class="tile-number">${i + 1}</div>
+            <div class="tile-content">
+              <div class="tile-blank"></div>
+            </div>
+          </div>`;
+        }
+      }).join('');
+    }
+
+    function resetStrikes() { renderStrikes(0); }
+    function renderStrikes(count) {
+      document.getElementById('display-strikes').innerHTML =
+        [1,2,3].map(i => `<div class="strike-circle ${i <= count ? 'active' : ''}">✗</div>`).join('');
+    }
+
+    function showBuzz(player, team) {
+      const overlay = document.getElementById('buzz-overlay');
+      document.getElementById('buzz-player-display').textContent = player;
+      document.getElementById('buzz-team-display').textContent = team;
+      overlay.style.display = 'flex';
+      setTimeout(() => overlay.style.display = 'none', 3000);
+    }
+
+    function hideBuzz() {
+      document.getElementById('buzz-overlay').style.display = 'none';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Family Feud – Player</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      border-bottom: 1px solid #2a2f3e;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .player-info { display: flex; flex-direction: column; }
+    .player-name { font-weight: 700; font-size: 1rem; }
+    .player-team { font-size: 0.78rem; color: #888; margin-top: 2px; }
+    .code-pill {
+      background: rgba(247,201,72,0.1);
+      border: 1px solid rgba(247,201,72,0.3);
+      color: #f7c948;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+    }
+
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      text-align: center;
+    }
+
+    /* Scoreboard strip */
+    .scores-strip {
+      width: 100%;
+      display: flex;
+      gap: 6px;
+      margin-bottom: 24px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .score-chip {
+      flex: 1;
+      min-width: 80px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #1e2435;
+      border: 1px solid #2a2f3e;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .score-chip.my-team { border-color: rgba(247,201,72,0.4); background: rgba(247,201,72,0.08); }
+    .score-chip.active-team { border-color: rgba(46,204,113,0.4); }
+    .chip-name { font-size: 0.7rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
+    .chip-score { font-size: 1.2rem; font-weight: 800; margin-top: 2px; }
+
+    /* WAITING state */
+    #state-waiting {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .waiting-icon { font-size: 4rem; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .waiting-title { font-size: 1.4rem; font-weight: 700; }
+    .waiting-sub { color: #666; font-size: 0.9rem; }
+
+    /* BUZZING state */
+    #state-buzzing { display: none; flex-direction: column; align-items: center; gap: 20px; width: 100%; }
+    .question-card {
+      background: #1e2435;
+      border: 1px solid #2a2f3e;
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.5;
+      color: #e0e0e0;
+      text-align: center;
+    }
+    .buzz-btn {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 1.3rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #f7c948, #ff6b35);
+      color: #1a1a2e;
+      box-shadow: 0 8px 30px rgba(247,201,72,0.4);
+      transition: transform 0.1s, box-shadow 0.1s;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .buzz-btn:active {
+      transform: scale(0.93);
+      box-shadow: 0 2px 10px rgba(247,201,72,0.2);
+    }
+    .buzz-btn:disabled {
+      background: #2a2f3e;
+      color: #555;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* ANSWERING state */
+    #state-answering { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .answering-card {
+      background: rgba(46,204,113,0.1);
+      border: 2px solid rgba(46,204,113,0.4);
+      border-radius: 16px;
+      padding: 24px 20px;
+      width: 100%;
+      text-align: center;
+    }
+    .answering-icon { font-size: 2.5rem; margin-bottom: 10px; }
+    .answering-player { font-size: 1.3rem; font-weight: 800; color: #2ecc71; }
+    .answering-label { font-size: 0.85rem; color: #888; margin-top: 4px; }
+
+    /* STEAL state */
+    #state-steal { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .steal-card {
+      background: rgba(231,76,60,0.1);
+      border: 2px solid rgba(231,76,60,0.4);
+      border-radius: 16px;
+      padding: 24px 20px;
+      width: 100%;
+      text-align: center;
+    }
+    .steal-icon { font-size: 2.5rem; margin-bottom: 10px; }
+    .steal-team-label { font-size: 1.2rem; font-weight: 800; color: #e74c3c; }
+
+    /* ROUND OVER state */
+    #state-roundover { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .roundover-card {
+      background: rgba(52,152,219,0.1);
+      border: 2px solid rgba(52,152,219,0.3);
+      border-radius: 16px;
+      padding: 24px 20px;
+      width: 100%;
+      text-align: center;
+    }
+
+    /* GAME OVER state */
+    #state-gameover { display: none; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+    .winner-card {
+      background: rgba(247,201,72,0.08);
+      border: 2px solid rgba(247,201,72,0.3);
+      border-radius: 16px;
+      padding: 30px 20px;
+      width: 100%;
+      text-align: center;
+    }
+    .winner-icon { font-size: 3rem; margin-bottom: 10px; }
+    .winner-title { font-size: 0.85rem; color: #888; text-transform: uppercase; letter-spacing: 2px; }
+    .winner-name { font-size: 2rem; font-weight: 900; color: #f7c948; margin-top: 6px; }
+    .final-score-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .fs-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 16px; border-radius: 8px; background: #1e2435;
+      border-left: 4px solid #444;
+    }
+
+    /* Strikes indicator */
+    .strikes-indicator {
+      display: flex; gap: 8px; justify-content: center;
+    }
+    .s-circle {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid #2a2f3e;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; color: #2a2f3e; font-weight: 900;
+      transition: all 0.3s;
+    }
+    .s-circle.active { border-color: #e74c3c; color: #e74c3c; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="player-info">
+      <div class="player-name" id="hdr-name">Loading...</div>
+      <div class="player-team" id="hdr-team"></div>
+    </div>
+    <div class="code-pill" id="hdr-code">—</div>
+  </header>
+
+  <div class="content">
+    <!-- Scores -->
+    <div class="scores-strip" id="scores-strip"></div>
+
+    <!-- Waiting -->
+    <div id="state-waiting">
+      <div class="waiting-icon">⏳</div>
+      <div class="waiting-title">You're in!</div>
+      <div class="waiting-sub">Waiting for the host to start the game...</div>
+    </div>
+
+    <!-- Buzzing -->
+    <div id="state-buzzing">
+      <div class="question-card" id="player-question-text">—</div>
+      <button class="buzz-btn" id="buzz-btn" onclick="buzzIn()">BUZZ!</button>
+      <div class="strikes-indicator" id="player-strikes"></div>
+    </div>
+
+    <!-- Answering (someone buzzed in) -->
+    <div id="state-answering">
+      <div class="answering-card">
+        <div class="answering-icon">🎯</div>
+        <div class="answering-player" id="answering-player">—</div>
+        <div class="answering-label">is answering for <span id="answering-team">—</span></div>
+      </div>
+      <div class="strikes-indicator" id="player-strikes-2"></div>
+    </div>
+
+    <!-- Steal -->
+    <div id="state-steal">
+      <div class="steal-card">
+        <div class="steal-icon">🔥</div>
+        <div class="steal-team-label" id="steal-team-label">—</div>
+        <div style="color:#888;font-size:0.85rem;margin-top:6px;">has the steal!</div>
+      </div>
+    </div>
+
+    <!-- Round over -->
+    <div id="state-roundover">
+      <div class="roundover-card">
+        <div style="font-size:2rem;margin-bottom:8px;">✅</div>
+        <div style="font-size:1.1rem;font-weight:700;">Round Over!</div>
+        <div style="color:#888;font-size:0.85rem;margin-top:6px;">Waiting for next question...</div>
+      </div>
+    </div>
+
+    <!-- Game over -->
+    <div id="state-gameover">
+      <div class="winner-card">
+        <div class="winner-icon">🏆</div>
+        <div class="winner-title">Winner</div>
+        <div class="winner-name" id="gameover-winner">—</div>
+      </div>
+      <div class="final-score-list" id="gameover-scores"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const name = params.get('name');
+    const team = params.get('team');
+
+    if (!code || !name || !team) {
+      window.location.href = '/';
+    }
+
+    document.getElementById('hdr-name').textContent = name;
+    document.getElementById('hdr-team').textContent = team;
+    document.getElementById('hdr-code').textContent = code;
+
+    const socket = io();
+    let myTeam = team;
+    let hasBuzzed = false;
+
+    socket.on('connect', () => {
+      socket.emit('join-room', { code, name, team });
+    });
+
+    socket.on('joined', () => {
+      showState('waiting');
+    });
+
+    socket.on('error', ({ message }) => {
+      alert('⚠️ ' + message);
+      window.location.href = '/';
+    });
+
+    socket.on('room-update', (data) => {
+      updateScores(data.teams, data.activeTeam);
+      // Sync state in case of reconnect
+      if (data.phase === 'lobby') showState('waiting');
+      else if (data.phase === 'gameOver') { /* handled by game-over event */ }
+    });
+
+    socket.on('question-start', ({ question }) => {
+      hasBuzzed = false;
+      document.getElementById('player-question-text').textContent = question;
+      document.getElementById('buzz-btn').disabled = false;
+      document.getElementById('buzz-btn').textContent = 'BUZZ!';
+      renderPlayerStrikes(0, 'player-strikes');
+      showState('buzzing');
+    });
+
+    socket.on('buzzed-in', ({ player, team: buzzTeam }) => {
+      document.getElementById('answering-player').textContent = player;
+      document.getElementById('answering-team').textContent = buzzTeam;
+      if (!hasBuzzed) {
+        document.getElementById('buzz-btn').disabled = true;
+        document.getElementById('buzz-btn').textContent = buzzTeam === myTeam ? '🎯 Your Team!' : 'Buzzed...';
+      }
+      showState('answering');
+    });
+
+    socket.on('answer-revealed', () => {
+      // Stay in answering state while answers are being revealed
+    });
+
+    socket.on('strike-added', ({ strikes }) => {
+      renderPlayerStrikes(strikes, 'player-strikes');
+      renderPlayerStrikes(strikes, 'player-strikes-2');
+    });
+
+    socket.on('steal-opportunity', ({ team: stealTeam }) => {
+      document.getElementById('steal-team-label').textContent = stealTeam;
+      showState('steal');
+    });
+
+    socket.on('steal-result', () => {
+      // Wait for round-over
+    });
+
+    socket.on('round-over', () => {
+      hasBuzzed = false;
+      showState('roundover');
+    });
+
+    socket.on('game-over', ({ teams, winner }) => {
+      document.getElementById('gameover-winner').textContent = winner || '—';
+      const scores = Object.values(teams).sort((a, b) => b.score - a.score);
+      document.getElementById('gameover-scores').innerHTML = scores.map((t, i) => `
+        <div class="fs-row" style="border-left-color:${t.color}">
+          <span>${i === 0 ? '🏆 ' : ''}${t.name}</span>
+          <strong>${t.score} pts</strong>
+        </div>`).join('');
+      showState('gameover');
+    });
+
+    socket.on('host-disconnected', () => {
+      alert('The host disconnected. The game has ended.');
+      window.location.href = '/';
+    });
+
+    function buzzIn() {
+      if (hasBuzzed) return;
+      hasBuzzed = true;
+      document.getElementById('buzz-btn').disabled = true;
+      document.getElementById('buzz-btn').textContent = '⚡ Sent!';
+      socket.emit('buzz-in');
+    }
+
+    function showState(state) {
+      ['waiting','buzzing','answering','steal','roundover','gameover'].forEach(s => {
+        document.getElementById(`state-${s}`).style.display = 'none';
+      });
+      document.getElementById(`state-${state}`).style.display = 'flex';
+    }
+
+    function updateScores(teams, activeTeam) {
+      const strip = document.getElementById('scores-strip');
+      strip.innerHTML = Object.values(teams || {}).map(t => `
+        <div class="score-chip ${t.name === myTeam ? 'my-team' : ''} ${t.name === activeTeam ? 'active-team' : ''}">
+          <div class="chip-name">${t.name}</div>
+          <div class="chip-score" style="color:${t.color}">${t.score}</div>
+        </div>`).join('');
+    }
+
+    function renderPlayerStrikes(count, containerId) {
+      document.getElementById(containerId).innerHTML =
+        [1,2,3].map(i => `<div class="s-circle ${i <= count ? 'active' : ''}">✗</div>`).join('');
+    }
+  </script>
+</body>
+</html>
